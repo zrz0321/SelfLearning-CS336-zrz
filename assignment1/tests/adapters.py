@@ -121,7 +121,9 @@ def run_scaled_dot_product_attention(
     Returns:
         Float[Tensor, " ... queries d_v"]: Output of SDPA
     """
-    raise NotImplementedError
+    from cs336_basics.module import Attention
+    attn = Attention()
+    return attn(Q, K, V, mask)
 
 
 def run_multihead_self_attention(
@@ -217,8 +219,9 @@ def run_rope(
     Returns:
         Float[Tensor, " ... sequence_length d_k"]: Tensor with RoPEd input.
     """
-    raise NotImplementedError
-
+    from cs336_basics.module import RotaryPositionalEmbedding
+    RoPE = RotaryPositionalEmbedding(d_k=d_k, theta=theta, max_seq_len=max_seq_len)
+    return RoPE(in_query_or_key, token_positions)
 
 def run_transformer_block(
     d_model: int,
@@ -454,7 +457,9 @@ def run_softmax(in_features: Float[Tensor, " ..."], dim: int) -> Float[Tensor, "
         Float[Tensor, "..."]: Tensor of with the same shape as `in_features` with the output of
         softmax normalizing the specified `dim`.
     """
-    raise NotImplementedError
+    from cs336_basics.module import SoftMax
+    softmax = SoftMax()
+    return softmax(in_features, dim)
 
 
 def run_cross_entropy(

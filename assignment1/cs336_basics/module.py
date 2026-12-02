@@ -146,3 +146,101 @@ class FFN(nn.Module):
         x1 = x1 * torch.sigmoid(x1)
         x1 = x1 * self.w3(x)
         return self.w2(x1)
+
+
+class RotaryPositionalEmbedding(nn.Module):
+    def __init__(self, theta: float, d_k: int, max_seq_len: int, device=None):
+        """
+        Construct the RoPE module and create buffers if needed.
+        theta: float 
+            Θ value for the RoPE
+        d_k: int 
+            dimension of query and key vectors
+        max_seq_len: int 
+            Maximum sequence length that will be input
+        device: torch.device | None = None 
+            Device to store the buffer on
+        """
+        super().__init__()
+        self.theta = theta
+        self.d_k = d_k
+        self.max_seq_len = max_seq_len
+        self.device = device
+        theta_list_1 = [1 / math.pow(theta, 2 * k / self.d_k) 
+                           for k in range(self.d_k // 2)]
+        theta_list = [
+            [value * i for value in theta_list_1]
+                for i in range(max_seq_len)
+        ]
+
+        R = []
+        for i in range(self.max_seq_len):
+            R_i = []
+            for k in range(self.d_k // 2):
+                theta_i_k = theta_list[i][k]
+                B_i_k = torch.tensor(
+                    [[math.cos(theta_i_k), -1 * math.sin(theta_i_k)],
+                     [math.sin(theta_i_k), math.cos(theta_i_k)],]
+                ).to(self.device)
+                R_i.append(B_i_k)
+            R_i = torch.block_diag(*R_i)
+            R.append(R_i)
+        R = torch.stack(R, dim=0)
+
+        self.register_buffer(
+            "rotation_matrix",
+            R,
+            persistent=False,
+        )
+
+    def forward(self, x: torch.Tensor, token_positions: torch.Tensor) -> torch.Tensor:
+        """
+        Process an input tensor of shape (..., seq_len, d_k) and
+        return a tensor of the same shape.
+        """
+        return einsum(x, self.rotation_matrix[token_positions],
+                      "... seq_len d_k, ... seq_len d_out d_k -> ... seq_len d_out"
+                      )
+
+
+class SoftMax(nn.Module):
+    def __init__(self):
+        super().__init__()
+
+    def forward(self, x: torch.Tensor, i: int) -> torch.Tensor:
+        """
+        apply SoftMax to the i-th dimension of x
+        """
+        x_max = x.max(dim=i, keepdim=True).values
+        exp_x = torch.exp(x - x_max)
+
+        return exp_x / exp_x.sum(dim=i, keepdim=True)
+
+
+class Attention(nn.Module):
+    """
+    Scaled Dot-product Attention
+    """
+    def __init__(self):
+        super().__init__()
+        self.softmax = SoftMax()
+
+    def forward(self, query : torch.Tensor, key: torch.Tensor, 
+                value: torch.Tensor, mask: torch.Tensor = None) -> torch.Tensor:
+        """
+        query: (bs, ..., n, d_k)
+        key: (bs, ..., m, d_k)
+        value: (bs, ..., m, d_v)
+        mask: Optional, (bs, n, m)
+
+        Output: (bs, ..., n, m)
+        """
+        d_k = query.shape[-1]
+        pre_softmax = einsum(
+            query, key,
+            "... n dk, ... m dk -> ... n m"
+        ) / math.sqrt(d_k)
+        if mask is not None:
+            add_mask = torch.where(mask, 0, -torch.inf)
+            pre_softmax = pre_softmax + add_mask
+        return torch.matmul(self.softmax(pre_softmax, -1), value)
