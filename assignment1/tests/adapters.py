@@ -157,7 +157,18 @@ def run_multihead_self_attention(
         Float[Tensor, " ... sequence_length d_model"]: Tensor with the output of running your optimized, batched multi-headed attention
         implementation with the given QKV projection weights and input features.
     """
-    raise NotImplementedError
+    from cs336_basics.module import MultiHeadSelfAttention
+    mhsa = MultiHeadSelfAttention(
+        d_model, num_heads
+    )
+    mhsa.load_state_dict(
+        {
+            "QKV": torch.cat([q_proj_weight, k_proj_weight, v_proj_weight],dim=0),
+            "Output": o_proj_weight
+        }
+    )
+
+    return mhsa(in_features)
 
 
 def run_multihead_self_attention_with_rope(
@@ -197,7 +208,23 @@ def run_multihead_self_attention_with_rope(
         Float[Tensor, " ... sequence_length d_model"]: Tensor with the output of running your optimized, batched multi-headed attention
         implementation with the given QKV projection weights and input features.
     """
-    raise NotImplementedError
+    from cs336_basics.module import MultiHeadSelfAttention, RotaryPositionalEmbedding
+    mhsa = MultiHeadSelfAttention(
+        d_model, num_heads,
+        RoPE=RotaryPositionalEmbedding(
+            theta=theta,
+            d_k=d_model // num_heads,
+            max_seq_len=max_seq_len,
+        )
+    )
+    mhsa.load_state_dict(
+        {
+            "QKV": torch.cat([q_proj_weight, k_proj_weight, v_proj_weight],dim=0),
+            "Output": o_proj_weight
+        }
+    )
+
+    return mhsa(in_features)
 
 
 def run_rope(
@@ -293,7 +320,37 @@ def run_transformer_block(
         Float[Tensor, "batch sequence_length d_model"] Tensor with the output of
         running the Transformer block on the input features while using RoPE.
     """
-    raise NotImplementedError
+    from cs336_basics.module import Transformer_block
+
+    block = Transformer_block(
+        d_model=d_model,
+        num_heads=num_heads,
+        d_ff=d_ff,
+        rope_theta=theta,
+        max_seq_len=max_seq_len,
+        device=in_features.device,
+        dtype=in_features.dtype,
+    )
+
+    block.load_state_dict({
+        "MHSA.QKV": torch.cat([
+            weights["attn.q_proj.weight"],
+            weights["attn.k_proj.weight"],
+            weights["attn.v_proj.weight"],
+        ], dim=0),
+
+        "MHSA.Output": weights["attn.output_proj.weight"],
+
+        "norm1.weight": weights["ln1.weight"],
+        "norm2.weight": weights["ln2.weight"],
+
+        "ffn.w1.weight": weights["ffn.w1.weight"],
+        "ffn.w2.weight": weights["ffn.w2.weight"],
+        "ffn.w3.weight": weights["ffn.w3.weight"],
+    })
+
+    return block(in_features)
+
 
 
 def run_transformer_lm(
@@ -375,7 +432,59 @@ def run_transformer_lm(
         Float[Tensor, "batch_size sequence_length vocab_size"]: Tensor with the predicted unnormalized
         next-word distribution for each token.
     """
-    raise NotImplementedError
+    from cs336_basics.module import Transformer_LM
+
+    model = Transformer_LM(
+        d_model=d_model,
+        num_heads=num_heads,
+        d_ff=d_ff,
+        vocab_size=vocab_size,
+        context_length=context_length,
+        num_layers=num_layers,
+        rope_theta=rope_theta,
+        device=in_indices.device,
+        dtype=weights["token_embeddings.weight"].dtype,
+    )
+
+    state_dict = {
+        "token_embeddings.weight": weights["token_embeddings.weight"],
+        "norm.weight": weights["ln_final.weight"],
+        "lm_head.weight": weights["lm_head.weight"],
+    }
+
+    for i in range(num_layers):
+        prefix = f"layers.{i}"
+
+        # Fused QKV projection
+        state_dict[f"{prefix}.MHSA.QKV"] = torch.cat([
+            weights[f"{prefix}.attn.q_proj.weight"],
+            weights[f"{prefix}.attn.k_proj.weight"],
+            weights[f"{prefix}.attn.v_proj.weight"],
+        ], dim=0)
+
+        # Attention output projection
+        state_dict[f"{prefix}.MHSA.Output"] = (
+            weights[f"{prefix}.attn.output_proj.weight"]
+        )
+
+        # RMSNorm
+        state_dict[f"{prefix}.norm1.weight"] = (
+            weights[f"{prefix}.ln1.weight"]
+        )
+
+        state_dict[f"{prefix}.norm2.weight"] = (
+            weights[f"{prefix}.ln2.weight"]
+        )
+
+        # SwiGLU FFN
+        for name in ["w1", "w2", "w3"]:
+            state_dict[f"{prefix}.ffn.{name}.weight"] = (
+                weights[f"{prefix}.ffn.{name}.weight"]
+            )
+
+    model.load_state_dict(state_dict, strict=True)
+
+    return model(in_indices)
 
 
 def run_rmsnorm(
