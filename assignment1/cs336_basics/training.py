@@ -4,6 +4,7 @@ from einops import rearrange, einsum
 import math
 from collections.abc import Callable, Iterable
 from typing import Optional
+import numpy as np
 
 
 class Cross_Entropy(nn.Module):
@@ -88,3 +89,87 @@ class AdamW(torch.optim.Optimizer):
                 state["t"] = t + 1
 
         return loss
+
+
+def Cosine_Annealing_Schedule(
+    t: int, lr_max: float, lr_min: float,
+    T_w: int, T_c: int,
+) -> float:
+    """
+    t: int
+        current iteration turn
+    lr_max: float
+        maximum learning rate
+    lr_min: float
+        minimum learning rat
+    T_w: int
+        turns of warm-up
+    T_c: int
+        end turns of cosine annealing
+
+    Output
+        current scheduled learning rate, float
+    """
+    if not 0 <= T_w < T_c:
+        raise ValueError("Invalid schedule iterations")
+    if not 0 <= lr_min <= lr_max:
+        raise ValueError("Invalid learning rates")
+    if t < 0:
+        raise ValueError("Invalid iteration")
+
+    
+    if t < T_w:
+        return t / T_w * lr_max
+    elif t >= T_w and t <= T_c:
+        return lr_min + 0.5 * (1 + math.cos((t - T_w) / (T_c - T_w) * math.pi)) * (lr_max - lr_min)
+    elif t > T_c:
+        return lr_min
+
+
+@torch.no_grad()
+def Gradient_Clipping(
+        parameters, M: float, eps: float = 1e-6,
+):
+    grads = [
+        p.grad for p in parameters
+            if p.grad is not None
+    ]
+
+    if not grads:
+        return 
+
+    norms = torch.stack([
+        torch.linalg.vector_norm(g, ord=2)
+            for g in grads
+    ])
+
+    total_norm = torch.linalg.vector_norm(norms, ord=2)
+    clip_coef = (M / (total_norm + eps)).clamp(max=1.0)
+
+    for g in grads:
+        g.mul_(clip_coef)
+
+
+def get_batch(
+        x: np.ndarray, batch_size:int, context_length:int, device:str,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    
+    starts = np.random.randint(
+        low=0,
+        high=len(x) - context_length,
+        size=batch_size
+    )
+
+    offsets = np.arange(context_length + 1)
+
+    indices = starts[:, None] + offsets[None, :]
+
+    batch = torch.tensor(
+        x[indices],
+        dtype=torch.long,
+        device=device
+    )
+
+    return batch[:, :-1], batch[:, 1:]
+
+
