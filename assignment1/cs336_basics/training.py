@@ -257,7 +257,7 @@ def prepare_data(
     token_stream = tokenizer.encode_iterable(documents)
     total_tokens = 0
     start_time = time.perf_counter()
-    output_path.parent.mkdir(parents=True, exist_ok=True)
+    Path(output_path).parent.mkdir(parents=True, exist_ok=True)
     with open(output_path, "wb") as f:
         while True:
             tokens = np.fromiter(

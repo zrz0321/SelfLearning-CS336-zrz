@@ -6,7 +6,7 @@ from cs336_basics.bpe_tokenizer import (
 
 
 def main():
-    train_data_path = "data/TinyStoriesV2-GPT4-train.txt"
+    train_data_path = "/content/cs336/assignment1/data/TinyStoriesV2-GPT4-train.txt"
     vocab_size = 10000
     special_tokens = ["<|endoftext|>"]
 

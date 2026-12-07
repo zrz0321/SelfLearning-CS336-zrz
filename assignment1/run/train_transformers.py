@@ -18,8 +18,8 @@ def main():
         torch.cuda.manual_seed_all(seed)
 
     device = torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")
-    train_data_path = "data/train_data.bin"
-    val_data_path = "data/val_data.bin"
+    train_data_path = "/content/cs336/assignment1/data/train_data.bin"
+    val_data_path = "/content/cs336/assignment1/data/val_data.bin"
     vocab_size = 10000
     context_length = 256
     d_model = 512
@@ -28,8 +28,8 @@ def main():
     num_layers = 4
     num_heads = 16
 
-    output_path = "model/storyLM.pt"
-    checkpoint_path = "model/checkpoints/"
+    output_path = "/content/cs336/assignment1/model/storyLM.pt"
+    checkpoint_path = "/content/cs336/assignment1/model/checkpoints/"
 
     # to experiment
     num_iters = 10000
