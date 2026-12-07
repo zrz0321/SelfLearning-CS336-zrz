@@ -370,3 +370,29 @@ class BPEtokenizer:
             assert all(cnt > 0 for cnt in token_counts.values())
 
         return self.vocab, merges
+
+
+import json
+def save_tokenizer(
+    vocab: dict[int, bytes],
+    merges: list[tuple[bytes, bytes]],
+    vocab_filepath: str,
+    merges_filepath: str,
+):
+    with open(vocab_filepath, "w", encoding="utf-8") as f:
+        json.dump(
+            {
+                str(token_id): token.hex()
+                for token_id, token in vocab.items()
+            },
+            f
+        )
+
+    with open(merges_filepath, "w", encoding="utf-8") as f:
+        json.dump(
+            [
+                (a.hex(), b.hex())
+                for a, b in merges
+            ],
+            f
+        )
