@@ -16,7 +16,7 @@ def main():
     )
 
     prepare_data(
-        dataset_path="/content/cs336/assignment1/data/TinyStoriesV2-GPT4-val.txt",
+        dataset_path="/content/cs336/assignment1/data/TinyStoriesV2-GPT4-valid.txt",
         tokenizer=tokenizer,
         output_path="/content/cs336/assignment1/data/val_data.bin",
     )
