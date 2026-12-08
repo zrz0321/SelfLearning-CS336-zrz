@@ -10,7 +10,7 @@ def main():
     vocab_size = 10000
     special_tokens = ["<|endoftext|>"]
 
-    tokenizer_dir = Path("data/tokenizer")
+    tokenizer_dir = Path("/content/cs336/assignment1/data/tokenizer")
     tokenizer_dir.mkdir(parents=True, exist_ok=True)
 
     vocab, merges = BPEtokenizer(

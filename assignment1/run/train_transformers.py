@@ -92,6 +92,7 @@ def main():
     ).to(device)
 
     optimizer = AdamW(
+        params=model.parameters(),
         weight_decay=weight_decay,
         betas=betas,
         eps=eps
