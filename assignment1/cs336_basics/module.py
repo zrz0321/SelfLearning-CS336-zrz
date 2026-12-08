@@ -442,7 +442,7 @@ class Transformer_LM(nn.Module):
         self.d_model = d_model
         self.num_heads = num_heads
         self.d_ff = d_ff
-        self.context_length=context_length,
+        self.context_length=context_length
         self.num_layers = num_layers
         self.device = device
         self.dtype = dtype
