@@ -94,13 +94,6 @@ if __name__=="__main__":
         )
     
     parser.add_argument(
-                "--max_new_tokens",
-                type=int,
-                default=1024,
-                help="Number of maximum generated tokens",
-            )
-
-    parser.add_argument(
                     "--temperature",
                     type=float,
                     default=0.8,
