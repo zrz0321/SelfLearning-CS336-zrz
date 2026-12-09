@@ -474,7 +474,7 @@ def decoding(
     next_token_id = -1
     for _ in range(max_new_tokens):
         logits = model(inputs)[-1, :]
-        probs = softmax(logits / temperature, dim=-1)
+        probs = softmax(logits / temperature, i=-1)
 
         sorted_probs, sorted_indices = torch.sort(
             probs, descending=True
