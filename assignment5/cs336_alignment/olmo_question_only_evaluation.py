@@ -1,14 +1,14 @@
-from vllm_utils import VLLMServer, VLLMCompletion
+from cs336_alignment.vllm_utils import VLLMServer, VLLMCompletion
 import json
 from pathlib import Path
-from drgrpo_grader import question_only_reward_fn
+from cs336_alignment.drgrpo_grader import question_only_reward_fn
 
 def read_jsonl(path):
     with open(path, "r", encoding="utf-8") as f:
         return [json.loads(line) for line in f if line.strip()]
 
 if __name__=="__main__":
-    model_path = ""
+    model_path = "model/OLMo-2-0425-1B/"
     temperature = 1.0
     max_tokens = 512
     num_generation = 1
@@ -36,7 +36,7 @@ if __name__=="__main__":
             question=eval_dataset[j]["question"]
         ) for j in range(len(eval_dataset))
     ]
-    answer = [
+    answers = [
         eval_dataset[j]["answer"] for j in range(len(eval_dataset))
     ]
     sampling_params = {
@@ -46,15 +46,25 @@ if __name__=="__main__":
         "seed": seed,
     }
 
-    response = vllm.generate_completions(
+    responses = vllm.generate_completions(
         prompts,
         sampling_params,
         batch_size=batch_size
-    )["text"]
+    )
 
-    print(
-        question_only_reward_fn(
+    rewards = 0
+    assert len(responses) == len(answers)
+    for response, answer in zip(responses, answers):
+        response = response.text
+        rewards += question_only_reward_fn(
             response=response,
             ground_truth=answer
+        )["reward"]
+
+    rewards = rewards / len(responses)
+
+    print(
+        "-" * 20 + "\n",
+        f"Average baseline rewards:{rewards}\n",
+        "-" * 20 + "\n",
         )
-    )

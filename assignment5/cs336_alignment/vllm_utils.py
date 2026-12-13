@@ -30,7 +30,7 @@ class VLLMServer:
     model_id: str
     host: str = "127.0.0.1"
     port: int = 8000
-    gpu: int = 1
+    gpu: int = 0
     seed: int = 0
     load_format: str = "auto"
     logging_level: str = "ERROR"
