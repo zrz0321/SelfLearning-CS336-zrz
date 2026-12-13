@@ -60,7 +60,9 @@ if __name__ == "__main__":
     val_interval = 50
     checkpoint_interval = 300
 
-    model = AutoModelForCausalLM.from_pretrained(model_path).to(train_device)
+    model = AutoModelForCausalLM.from_pretrained(
+        model_path,
+    ).to(train_device)
     model.config.use_cache = False
     model.train()
     tokenizer = AutoTokenizer.from_pretrained(model_path)
@@ -77,7 +79,7 @@ if __name__ == "__main__":
     sampling_max_tokens = 512
     max_grad_norm = 1.0
     optimizer = torch.optim.AdamW(
-        model.parameters(), lr=learning_rate, betas=(0.9, 0.95), weight_decay=0.0
+        model.parameters(), lr=learning_rate, betas=(0.9, 0.95), weight_decay=0.0,
     )
 
     vllm_inference = VLLMServer(
