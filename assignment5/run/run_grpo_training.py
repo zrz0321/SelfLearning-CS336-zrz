@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 from cs336_alignment.drgrpo_grader import r1_zero_reward_fn
 import random
+import wandb
 
 def read_jsonl(path):
     with open(path, "r", encoding="utf-8") as f:
@@ -82,6 +83,32 @@ if __name__ == "__main__":
         model.parameters(), lr=learning_rate, betas=(0.9, 0.95), weight_decay=0.0,
     )
 
+    run = wandb.init(
+        project="cs336-grpo",
+        name="olmo2-1b-on-policy-grpo",
+        mode="offline",
+        dir="/root/autodl-tmp/cs336",
+        config={
+            "model": model_path,
+            "seed": seed,
+            "learning_rate": learning_rate,
+            "num_rollout_steps": num_rollout_steps,
+            "n_train_examples": n_train_examples,
+            "n_val_examples": n_val_examples,
+            "rollout_batch_size": rollout_batch_size,
+            "train_batch_size": train_batch_size,
+            "group_size": group_size,
+            "gradient_accumulation_steps": gradient_accumulation_steps,
+            "sampling_temperature": sampling_temperature,
+            "sampling_max_tokens": sampling_max_tokens,
+            "max_grad_norm": max_grad_norm,
+            "baseline": "mean",
+            "advantage_normalizer": "std",
+            "importance_reweighting_method": "none",
+            "loss_normalization": "sequence",
+        },
+    )
+
     vllm_inference = VLLMServer(
         model_path,
         gpu=inference_gpu_id,
@@ -146,6 +173,13 @@ if __name__ == "__main__":
             val_sampling_params,
         )
         print(f"Step 0, Val rewards: {val_rewards}")
+        run.log(
+            {
+                f"val/{key}": value
+                for key, value in val_rewards.items()
+            },
+            step=0,
+        )
 
         for step in range(num_rollout_steps):
             start = step * n_prompts_per_rollout_batch
@@ -209,6 +243,16 @@ if __name__ == "__main__":
                 f"loss={step_loss.item():.4f}, "
                 f"reward={step_metadata['mean_total_reward']:.4f}"
             )
+            log_data = {
+                f"train/{key}": (
+                    value.detach().item()
+                    if isinstance(value, torch.Tensor)
+                    else value
+                )
+                for key, value in step_metadata.items()
+            }
+            log_data["train/loss"] = step_loss.detach().item()
+            
 
             if (step + 1) % checkpoint_interval == 0:
                 checkpoint_path = Path(
@@ -242,8 +286,24 @@ if __name__ == "__main__":
                     f"Val rewards: {val_rewards}\n"
                     + "-" * 40
                 )
+                log_data.update({
+                    f"val/{key}": value
+                    for key, value in val_rewards.items()
+                })
+                
+            run.log(log_data, step=step + 1)
+            with open(Path(run.dir) / "metrics.jsonl", "a") as f:
+                f.write(
+                    json.dumps({
+                        "step": step + 1,
+                        **log_data,
+                    }) + "\n"
+                )
     finally:
-        vllm_inference.stop()
+        try:
+            vllm_inference.stop()
+        finally:
+            run.finish()
 
     model.save_pretrained(save_path)
     tokenizer.save_pretrained(save_path)
